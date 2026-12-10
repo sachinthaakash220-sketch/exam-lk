@@ -39,14 +39,13 @@ const SUPABASE_URL="https://mupkmpkatouczeijgykd.supabase.co";
 const SUPABASE_KEY="sb_publishable_K3_kQGqfIM_etkDEzCfGFQ_XIEplv0D";
 const ADMIN_EMAIL="sachinthaakash220@gmail.com";
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const GR=[6,7,8,9,10,11,12,13];let grades=[];const gl=()=>grades.length?grades:GR;
+const GR=[6,7,8,9,10,11,12,13];
 const DEF_SUBJ=["සිංහල","ගණිතය","විද්‍යාව","ඉතිහාසය","පුරවැසි අධ්‍යාපනය","ගෘහ විද්‍යාව","තොරතුරු තාක්ෂණය","ඉංග්‍රීසි"];
 const DEF_CAT=["O/L පාස්පේපර්","ටර්ම් ටෙස්ට්","සටහන්","විෂය නිර්දේශය"];
 let subs=[],cats=[],files=[],admin=false,loaded=false,login=false,view={g:null,s:null,c:null};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function load(){
-  const gq=await sb.from("grades").select("num").order("num");grades=gq.error?[]:(gq.data||[]).map(x=>x.num);
   const [a,b,c]=await Promise.all([sb.from("subjects").select("*").order("name"),sb.from("categories").select("*").order("created_at"),sb.from("files").select("*").order("created_at",{ascending:false})]);
   if(a.error||b.error||c.error)alert("දත්ත පූරණය අසාර්ථකයි: "+(a.error||b.error||c.error).message);
   subs=a.data||[];cats=b.data||[];files=c.data||[];loaded=true;render();
@@ -73,7 +72,7 @@ function render(){
   if(ct)h+=` › ${esc(ct.name)}`;
   h+=(admin?'<span class="badge">Admin</span>':"")+"</div>";
   if(g==null){
-    h+='<h2>ශ්‍රේණිය තෝරන්න</h2><div class="grid">'+gl().map(n=>`<div class="tile" onclick="go(${n})">${admin&&grades.length?`<span class="x" onclick="event.stopPropagation();delGrade(${n})">✕</span>`:""}<div class="big">${n}</div>ශ්‍රේණිය ${n}</div>`).join("")+"</div>"+(admin?`<div class="box"><b>අලුත් ශ්‍රේණියක් එක් කරන්න</b><div class="row"><input id="ngr" type="number" min="1" max="99" placeholder="ශ්‍රේණි අංකය (උදා: 5 හෝ 14)"><button onclick="addGrade()">එක් කරන්න</button></div>${grades.length?"":"<p style=\"color:var(--mu);font-size:.85rem\">Supabase හි add-grades.sql Run කර නැත්නම් ශ්‍රේණි එක් කළ නොහැක.</p>"}</div>`:"");
+    h+='<h2>ශ්‍රේණිය තෝරන්න</h2><div class="grid">'+GR.map(n=>`<div class="tile" onclick="go(${n})"><div class="big">${n}</div>ශ්‍රේණිය ${n}</div>`).join("")+"</div>";
   }else if(!sj){
     const L=subs.filter(x=>x.grade===g);
     h+=`<h2>ශ්‍රේණිය ${g} – විෂයන්</h2>`;
@@ -113,17 +112,7 @@ async function mkSub(name,g){
   await sb.from("categories").insert(DEF_CAT.map(n=>({name:n,subject_id:r.data.id})));
 }
 async function seed(){for(const n of DEF_SUBJ)await mkSub(n,view.g);await load()}
-async function addGrade(){
-  const n=parseInt($("ngr").value,10);
-  if(!n||n<1||n>99){alert("වලංගු ශ්‍රේණි අංකයක් දෙන්න (1-99)");return}
-  if(gl().includes(n)){alert("මෙම ශ්‍රේණිය දැනටමත් ඇත");return}
-  if(await run(sb.from("grades").insert({num:n})))await load();
-}
-async function delGrade(n){
-  if(subs.some(x=>x.grade===n)){alert("මෙම ශ්‍රේණියේ විෂයන් ඇත. මුලින් ඒවා මකන්න.");return}
-  if(!confirm("ශ්‍රේණිය "+n+" මකන්නද?"))return;
-  if(await run(sb.from("grades").delete().eq("num",n)))await load();
-}
+async function addHomeCat(){const n=$("nhc").value.trim();if(!n)return;if(await run(sb.from("categories").insert({name:n,subject_id:null})))await load()}
 async function addCat(){const n=$("nc").value.trim();if(!n)return;if(await run(sb.from("categories").insert({name:n,subject_id:view.s})))await load()}
 async function renSub(id){const o=subs.find(x=>x.id===id),n=prompt("විෂයේ අලුත් නම:",o.name);if(n&&n.trim()&&await run(sb.from("subjects").update({name:n.trim()}).eq("id",id)))await load()}
 async function renCat(id){const o=cats.find(x=>x.id===id),n=prompt("කාණ්ඩයේ අලුත් නම:",o.name);if(n&&n.trim()&&await run(sb.from("categories").update({name:n.trim()}).eq("id",id)))await load()}
@@ -221,7 +210,7 @@ async function upload(){
 let subm=[],msgs=[],chatSig="";
 const ago=t=>{const d=Math.floor((Date.now()-new Date(t))/60000);return d<1?"දැන්":d<60?d+" මි. පෙර":d<1440?Math.floor(d/60)+" පැය පෙර":Math.floor(d/1440)+" දින පෙර"};
 const myName=()=>{try{return localStorage.getItem("nm")||""}catch(e){return""}};
-const gradeSel=id=>`<select id="${id}" style="width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);margin:4px 0 8px"><option value="">ශ්‍රේණිය (අවශ්‍ය නම්)</option>${gl().map(n=>`<option value="${n}">ශ්‍රේණිය ${n}</option>`).join("")}</select>`;
+const gradeSel=id=>`<select id="${id}" style="width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);margin:4px 0 8px"><option value="">ශ්‍රේණිය (අවශ්‍ය නම්)</option>${GR.map(n=>`<option value="${n}">ශ්‍රේණිය ${n}</option>`).join("")}</select>`;
 async function loadSubm(){
   const r=await sb.from("submissions").select("*").order("created_at",{ascending:false});
   if(r.error)return;subm=r.data||[];
@@ -238,7 +227,9 @@ function chatPanel(){
 }
 function homeExtras(){
   const pend=admin?subm.filter(x=>x.status!=="published").length:0;
-  return `<h2 style="margin-top:24px">තවත්</h2><div class="grid"><div class="tile" onclick="location.hash='share'"><div class="big">📤</div>ඔබගේ notes / papers බෙදාගන්න</div><div class="tile" onclick="location.hash='shared'"><div class="big">📂</div>බෙදාගත් ගොනු</div>${admin?`<div class="tile" onclick="location.hash='inbox'"><div class="big">📥</div>ලැබුණු ගොනු<small>${pend} පොරොත්තුවෙන්</small></div>`:""}</div>`;
+  const hc=cats.filter(x=>!x.subject_id);
+  const catsH=(hc.length||admin)?`<h2 style="margin-top:24px">කාණ්ඩ</h2>${hc.length?'<div class="grid">'+hc.map(x=>`<div class="tile" onclick="location.hash='cat/${x.id}'">${admin?`<span class="x" style="right:auto;left:4px;background:#0891b2" onclick="event.stopPropagation();renCat('${x.id}')">✎</span><span class="x" onclick="event.stopPropagation();delCat('${x.id}')">✕</span>`:""}${esc(x.name)}<small>${files.filter(f=>f.category_id===x.id).length} ගොනු</small></div>`).join("")+"</div>":'<div class="empty">තවම කාණ්ඩ නොමැත.</div>'}${admin?`<div class="box"><b>මුල් පිටුවට කාණ්ඩයක් එක් කරන්න</b><div class="row"><input id="nhc" placeholder="උදා: ශිෂ්‍යත්ව, A/L සටහන්..."><button onclick="addHomeCat()">එක් කරන්න</button></div></div>`:""}`:"";
+  return catsH+`<h2 style="margin-top:24px">තවත්</h2><div class="grid"><div class="tile" onclick="location.hash='share'"><div class="big">📤</div>ඔබගේ notes / papers බෙදාගන්න</div><div class="tile" onclick="location.hash='shared'"><div class="big">📂</div>බෙදාගත් ගොනු</div>${admin?`<div class="tile" onclick="location.hash='inbox'"><div class="big">📥</div>ලැබුණු ගොනු<small>${pend} පොරොත්තුවෙන්</small></div>`:""}</div>`;
 }
 function renderPage(){
   const p=view.p;
